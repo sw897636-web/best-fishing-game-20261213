@@ -1,0 +1,20 @@
+/* Thermocline page shell: one canvas, letterboxed, touch-safe. */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100%; background: #0b2233; }
+body {
+  display: flex; align-items: center; justify-content: center;
+  font-family: Georgia, 'Times New Roman', serif; overflow: hidden;
+  -webkit-user-select: none; user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#stage { position: relative; width: min(100vw, calc(100vh * 16 / 9)); }
+#lake {
+  display: block; width: 100%; height: auto; aspect-ratio: 16 / 9;
+  border-radius: 6px; box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+  touch-action: none; cursor: pointer; background: #123a52;
+}
+#fallback { display: none; color: #dceef5; text-align: center; }
+@media (max-aspect-ratio: 1/1) {
+  #stage { width: 100vw; }
+  #lake { border-radius: 0; }
+}
