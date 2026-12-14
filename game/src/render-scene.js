@@ -435,9 +435,22 @@ function drawLineAndHook(ctx, state) {
   // Main line: rod tip to bobber (or straight to the fish in a fight).
   const bobber = { x: hook.x, y: state.phase === 'casting' ? hook.y : hook.bobberY };
   const sag = state.phase === 'fight' ? clamp(26 - state.tension * 30, -4, 26) : 34;
-  ctx.strokeStyle = state.phase === 'fight' && state.tension > state.rod.tensionLimit * 0.85
-    ? 'rgba(255,120,90,0.95)' : 'rgba(245,250,252,0.92)';
-  ctx.lineWidth = state.phase === 'fight' ? 2.2 : 1.7;
+  const surging = state.phase === 'fight' && state.fight?.surging > 0;
+  // A surge turns the whole line alarm-red and thick, readable in a still
+  // frame: this is the moment to let go, not to reel harder.
+  if (surging) {
+    ctx.strokeStyle = 'rgba(255,75,51,0.35)';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(tip.x, tip.y);
+    ctx.quadraticCurveTo((tip.x + bobber.x) / 2, Math.max(tip.y, bobber.y) + sag, bobber.x, bobber.y);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = surging
+    ? '#ff4b33'
+    : state.phase === 'fight' && state.tension > state.rod.tensionLimit * 0.85
+      ? 'rgba(255,120,90,0.95)' : 'rgba(245,250,252,0.92)';
+  ctx.lineWidth = surging ? 3.4 : state.phase === 'fight' ? 2.2 : 1.7;
   ctx.beginPath();
   ctx.moveTo(tip.x, tip.y);
   ctx.quadraticCurveTo((tip.x + bobber.x) / 2, Math.max(tip.y, bobber.y) + sag, bobber.x, bobber.y);
@@ -594,8 +607,17 @@ function drawSceneHud(ctx, state) {
   if (state.phase === 'fight') {
     const limit = state.rod.tensionLimit;
     const frac = clamp(state.tension / (limit * 1.25), 0, 1);
-    const color = state.tension > limit ? '#ff5a3c' : state.tension > limit * 0.75 ? '#ffb03c' : '#7fd08a';
-    bar(ctx, 300, 664, 360, 19, frac, color, state.fight?.surging > 0 ? 'SURGE — EASE OFF!' : 'LINE TENSION');
+    const surging = state.fight?.surging > 0;
+    const color = surging || state.tension > limit ? '#ff4b33' : state.tension > limit * 0.75 ? '#ffb03c' : '#7fd08a';
+    bar(ctx, 300, 664, 360, 19, frac, color, surging ? 'SURGE — let go!' : 'LINE TENSION');
+    if (surging) {
+      // Pulsing alarm frame around the bar, so a frozen frame still shouts.
+      const pulse = 0.65 + Math.abs(Math.sin(state.time * 9)) * 0.35;
+      ctx.strokeStyle = `rgba(255,75,51,${pulse})`;
+      ctx.lineWidth = 3.4;
+      roundRect(ctx, 290, 636, 380, 62, 12);
+      ctx.stroke();
+    }
     // Safe-zone tick at the limit.
     const tickX = 300 + 360 * (limit / (limit * 1.25));
     ctx.fillStyle = '#ffffff';
@@ -628,8 +650,8 @@ function drawSceneHud(ctx, state) {
     ctx.fillText(state.message, VIEW.sceneWidth / 2, 325);
   }
 
-  if (state.phase === 'landed' && state.lastCatch) {
-    drawCatchCard(ctx, state);
+  if (state.landingToast) {
+    drawLandingToast(ctx, state);
   }
 }
 
@@ -642,33 +664,66 @@ function promptFor(state) {
     case 'waiting': return "W/S or wheel: hook depth — match the fish's layer";
     case 'nibble': return 'A nibble… wait for the plunge';
     case 'bite': return 'STRIKE! SPACE or click, now!';
-    case 'fight': return 'Hold to reel · let go when it surges';
+    case 'fight': return state.fight?.surging > 0
+      ? 'SURGE — let go!'
+      : 'Hold to reel · let go when it surges';
     default: return '';
   }
 }
 
-function drawCatchCard(ctx, state) {
-  const c = state.lastCatch;
-  const x = VIEW.sceneWidth / 2 - 190;
-  const y = 372;
+// The landing flourish: for ~1.7 s the catch itself fills a card over the
+// upper water — the fish drawn big, with its name, weight and coin value —
+// clear of the surface above and the ledger to the right. It pops in,
+// holds, then fades as the ledger row takes over.
+function drawLandingToast(ctx, state) {
+  const toast = state.landingToast;
+  const c = toast.catch;
+  const elapsed = toast.duration - toast.timer;
+  const pop = 0.82 + 0.18 * Math.min(1, elapsed / 0.22);
+  const alpha = toast.timer < 0.35 ? Math.max(0, toast.timer / 0.35) : 1;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(VIEW.sceneWidth / 2, 272);
+  ctx.scale(pop, pop);
+
   ctx.fillStyle = 'rgba(253,246,230,0.97)';
-  roundRect(ctx, x, y, 380, 128, 14);
+  roundRect(ctx, -232, -86, 464, 172, 16);
   ctx.fill();
   ctx.strokeStyle = '#a97c46';
   ctx.lineWidth = 3;
   ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,217,77,0.85)';
+  ctx.lineWidth = 1.6;
+  roundRect(ctx, -224, -78, 448, 156, 12);
+  ctx.stroke();
+
+  // The fish itself, enlarged to trophy size whatever the species,
+  // clipped to the card so fins never spill past its edge.
+  const trophyScale = 170 / toast.species.length;
+  ctx.save();
+  roundRect(ctx, -224, -78, 448, 156, 12);
+  ctx.clip();
+  drawFish(ctx, {
+    species: toast.species,
+    x: 0, y: -14, dir: 1,
+    sizeScale: trophyScale,
+    phase: state.time * 2,
+    mood: 'landed',
+  }, state.time);
+  ctx.restore();
+
+  const headline = `LANDED · ${c.name} · ${c.weightKg.toFixed(2)} kg · ${c.value}c`;
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#7a4a26';
-  ctx.font = 'bold 15px Georgia, serif';
-  ctx.fillText('LANDED!', x + 190, y + 26);
   ctx.fillStyle = '#243b4a';
-  ctx.font = 'bold 34px Georgia, serif';
-  ctx.fillText(c.name, x + 190, y + 62);
-  ctx.font = '20px Georgia, serif';
-  ctx.fillStyle = '#5a6b74';
-  ctx.fillText(`${c.weightKg.toFixed(2)} kg · worth ${c.value} coins · ${c.layer} layer`, x + 190, y + 94);
+  ctx.font = 'bold 25px Georgia, serif';
+  const tw = ctx.measureText(headline).width;
+  if (tw > 432) ctx.font = `bold ${Math.floor(25 * 432 / tw)}px Georgia, serif`;
+  ctx.fillText(headline, 0, 44);
   ctx.font = 'italic 15px Georgia, serif';
-  ctx.fillText(`catch #${state.dayLog.length} today — in the creel it goes`, x + 190, y + 116);
+  ctx.fillStyle = '#5a6b74';
+  ctx.fillText(`${c.layer} layer · catch #${state.dayLog.length} today — in the creel it goes`, 0, 68);
+  ctx.restore();
 }
 
 function bar(ctx, x, y, w, h, frac, color, label) {

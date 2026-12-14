@@ -22,6 +22,9 @@ server). No build step, no network requests, no libraries — hand-rolled canvas
   strike at once. Too eager or too slow and the fish is gone.
 - **Hold to reel, let go when it surges.** The tension bar has a white limit
   tick: past it the line parts, and too much slack shakes the hook free.
+  A surge turns the line and bar alarm-red with a `SURGE — let go!` warning,
+  and a landed fish fills a brief landing card — the fish drawn big with its
+  name, weight and coin value — before it settles into the ledger.
 - **1/2/3** change spot (Reed Shallows, Thermocline Shelf, Deep Cold Hole) —
   each moves the band and changes who lives there.
 - The dockside **ledger** counts your kept fish, logs the day, and prices it.

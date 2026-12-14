@@ -33,8 +33,8 @@ export function applyShot(state, name) {
   state.coins = 148;
 
   if (name === 'cover') {
-    // Mid-fight on the shelf: an ember bream hooked right on the layer line,
-    // line taut through the band, six fish already in the creel.
+    // Mid-fight on the shelf, caught at the surge: an ember bream hooked
+    // right on the layer line, line alarm-red, six fish already in the creel.
     state.spot = state.spots.shelf;
     state.hour = 17.4;
     state.rod = rodById('ash');
@@ -55,7 +55,7 @@ export function applyShot(state, name) {
     state.hookedFish = hero;
     state.phase = 'fight';
     state.tension = 0.82;
-    state.fight = { distance: 330, stamina: 0.62, surgeTimer: 2, surging: 0, overTension: 0, slackTime: 0, reelClick: 0 };
+    state.fight = { distance: 330, stamina: 0.62, surgeTimer: 2, surging: 0.9, overTension: 0, slackTime: 0, reelClick: 0 };
     state.hook = { x: hero.x - 42, y: hero.y - 4, inWater: true, targetDepthY: bandY, bobberY: VIEW.surfaceY + 8 };
     state.ripples = [
       { x: state.hook.x, y: VIEW.surfaceY + 2, r: 30, age: 0.5 },

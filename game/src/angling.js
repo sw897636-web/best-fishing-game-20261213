@@ -22,6 +22,7 @@ export function resetHook(state) {
   state.nibbleCount = 0;
   state.message = '';
   state.messageTimer = 0;
+  state.landingToast = null;
 }
 
 export function beginCharge(state) {
@@ -196,6 +197,11 @@ export function updateAngling(state, dt, input) {
 
   if (state.phase === 'fight') updateFight(state, dt, input);
 
+  if (state.landingToast) {
+    state.landingToast.timer -= dt;
+    if (state.landingToast.timer <= 0) state.landingToast = null;
+  }
+
   if (state.phase === 'message' || state.phase === 'landed') {
     state.messageTimer -= dt;
     if (state.messageTimer <= 0) resetHook(state);
@@ -297,6 +303,15 @@ function landFish(state, fish) {
   state.creel.push(catchRecord);
   state.dayLog.push(catchRecord);
   state.lastCatch = catchRecord;
+  // The landing flourish: the catch, big and weighed, for a breath —
+  // so the moment it lands has a weight you can see, not just a ledger row.
+  state.landingToast = {
+    species: fish.species,
+    sizeScale: fish.sizeScale,
+    catch: catchRecord,
+    timer: 1.7,
+    duration: 1.7,
+  };
   state.fish = state.fish.filter((f) => f !== fish);
   splash(state, 225, VIEW.surfaceY, 34);
   state.phase = 'landed';
